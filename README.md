@@ -2,6 +2,35 @@
 
 TeleAgent 云电脑的**实例保活 + 一键打开云电脑 + 每日积分 + 电源管理 + 机器状态**控制台，为异地部署（Docker/NAS/VPS 或任意可访问平台的机器）设计。
 
+## 致谢与修改说明
+
+> 🙏 **本项目的原始代码并非本人开发**，在此向原作者致以诚挚的感谢！
+
+**原作者：**
+
+- 项目最初由 **[TimerDev](https://github.com/TimerDev)** 开发（原名 `teleagent-dashboard`，本仓库绝大多数核心代码均来自 TimerDev 的提交）：https://github.com/TimerDev/teleagent-dashboard
+- 本 fork 基于 **[ihpdc](https://github.com/ihpdc)** 的仓库 `xingchenbaohuo-pdc`：https://github.com/ihpdc/xingchenbaohuo-pdc
+
+**衷心感谢 TimerDev 和 ihpdc**：是你们开发并维护了这个优秀的项目，让 TeleAgent 云电脑的保活、每日积分、电源管理变得如此简单易用。本仓库仅在原作基础上做了登录 bug 修复，所有设计与核心代码均源于原作者的辛勤劳动。使用中如遇到问题，请优先支持并关注原作者的原始仓库。
+
+**本仓库的修改**（2026-12，修复内容取自上游 PR：https://github.com/ihpdc/xingchenbaohuo-pdc/pull/2 ，共 2 个提交）：
+
+| 提交 | 说明 |
+|---|---|
+| `16ce04a` | **fix(login): 建立登录流并跨域携带 cookie，修复 operationToken 换不到** —— 平台 2026-11 改为「登录流（loginFlow）」授权后旧登录链路失效 |
+| `b6513ad` | **fix(login): tighten cookie jar matching** —— 收紧 cookie jar 的域/路径匹配 |
+
+具体改动内容：
+
+- 新增**按域匹配的 cookie jar**，登录流 cookie 跨 `teleai.com.cn` / `www.teleai.com.cn` / `agent.teleai.com.cn` 三域正确回送与清除（旧代码用空 cookie jar，会话 cookie 根本没带过去）；
+- 登录前先走 `authorize → /master-auth` **建立登录流**，拿到 `uc_login_flow` / `uc_browser_context` / `uc_route_seed`；
+- 回跳地址改用新前端规范形式 `?appVersion=`（`source`/`state` 已废弃），并校验回跳/跳转链仅允许 https + 受信域；
+- 空值 `Set-Cookie` 视为清除，不覆盖已有有效票据；
+- 换票后回调一次 `service/status` **校验 operationToken 真正可用**；
+- `data/.secret` 缺失/损坏时明确报错，不再静默重建（避免把「密钥丢了」伪装成「密码错误」）；
+- Auth 提示文案由「手机号+密码」改为「账号+密码」（登录名是账号，手机号登录会报密码错）；
+- 新增单测 `test/login-cookie-jar.test.js`（`npm test` 运行，4 个用例），`package.json` 增加 test 脚本。
+
 ## 功能
 
 - 🔌 **实例保活（换票 + 官方心跳）**：每 5 分钟 `instance/connect` 换票，并同时发官方 `instance/refresh` / `heartbeat` 活跃信号（面板可见心跳轮数）；发现实例关机/排队时自动 `instance/start` **远程拉起**，排队中可一键 `instance/cancel` 取消
@@ -36,7 +65,7 @@ cd teleagent-dashboard
 # 2) 启动
 cp .env.example .env   # 首次部署必改：填 TA_PANEL_USER / TA_PANEL_PASSWORD（面板登录保护，公网/隧道暴露前必须）
 docker compose up -d --build
-# 3) 打开 http://<目标机IP>:8590 → 「🔑 账号登录」卡片 → 输入手机号+密码登录
+# 3) 打开 http://<目标机IP>:8590 → 「🔑 账号登录」卡片 → 输入账号+密码登录
 ```
 
 > 面板登录密码不写在 `docker-compose.yml` 里（避免 `git pull` 冲突），统一由同目录 `.env`
