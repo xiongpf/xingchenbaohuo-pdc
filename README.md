@@ -112,3 +112,24 @@ docker compose up -d --build
 > 重置云电脑服务走 `instance/rebuild`（需在面板二次确认并输入 RESET 才会执行），会清系统盘安装的软件与数据、历史任务/工作空间/个人设置保留，约 2 分钟。
 >
 > 🔐 **首次部署必配面板账号密码**：`.env` 里设 `TA_PANEL_USER` + `TA_PANEL_PASSWORD`（或 `TA_PANEL_PASSWORD_HASH`，即 sha256("user:密码") 的 hex，二选一）——这是打开面板时的登录凭据；公网/隧道暴露前必须设置，否则任何能访问面板的人可调用 `/api/desktop/open` 拿到进入云电脑的临时票据 URL。
+
+## 另一种实现方式：teleagent-keepalive
+
+本项目（`xingchenbaohuo-pdc`）的保活走的是**平台 API** 路线：每 5 分钟 `instance/connect` 换票 + 官方 `heartbeat` 心跳，同时附带每日积分、电源管理、机器状态、企微通知和 Web 控制面板。
+
+如果你更希望**不依赖平台接口**、以更「仿真」的方式保活，可以试试我的另一个项目：
+
+- 📦 **[xiongpf/teleagent-keepalive](https://github.com/xiongpf/teleagent-keepalive)** —— TeleAgent 星辰超级智能体保活脚本（Node.js 版）
+
+它基于 [Playwright](https://playwright.dev/) 驱动本机 Microsoft Edge，**定时自动向 [teleagent](https://agent.teleai.com.cn/teleagent) 发送一个问题**，防止云主机因长时间闲置被自动关闭——模拟真实用户操作，无需逆向网站接口，网站改版也不易失效。功能包括：每 55 分钟随机提问、一次登录后全自动运行、无头静默、登录过期自动弹窗恢复、Windows 计划任务开机自启等，无需 Docker，可跑在云主机内或外部宿主机。
+
+两个项目的对比：
+
+| | 本项目（teleagent-dashboard） | teleagent-keepalive |
+|---|---|---|
+| 保活原理 | 平台 API：换票 + 官方心跳接口 | Playwright 驱动本机 Edge，定时发一个真实问题 |
+| 附加能力 | 每日积分、电源管理、机器状态、企微通知、Web 面板 | 纯保活：随机问题库、无头静默、登录态自动恢复、计划任务 |
+| 部署形态 | 任意环境（Docker / NAS / VPS / 本机），浏览器访问面板 | Windows 10/11 + 本机 Microsoft Edge（无需下载浏览器） |
+| 接口依赖 | 依赖平台 API，接口改版需跟进代码 | 不逆向接口，模拟真人操作，网站改版不易失效 |
+
+两者互补，可按需选用：想要**功能全面、集中管理**用本项目；想要**轻量、抗改版**的纯保活用 `teleagent-keepalive`。
